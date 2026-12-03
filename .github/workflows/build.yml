@@ -1,0 +1,150 @@
+name: Build
+
+on:
+  push:
+    branches: [trunk]
+  workflow_dispatch:
+
+jobs:
+  tic80-release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tic80release.outputs.tag }}
+    steps:
+      - name: Get latest TIC-80 release
+        id: tic80release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release view --repo nesbox/TIC-80 --json tagName -q .tagName)
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+  windows:
+    runs-on: windows-2022
+    needs: tic80-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: "nesbox/TIC-80"
+          path: "TIC-80"
+          ref: ${{ needs.tic80-release.outputs.tag }}
+      - uses: actions/checkout@v7
+        with:
+          path: "tic80-lua55"
+          submodules: true
+      - name: Build
+        shell: cmd
+        run: |
+          cd tic80-lua55
+          cmake -B build .
+          cmake --build build --config Release --parallel
+          copy build\Release\lua55.dll lua55-windows.dll
+      - uses: actions/upload-artifact@v7
+        with:
+          path: tic80-lua55/lua55-windows.dll
+          archive: false
+  linux:
+    runs-on: ubuntu-22.04
+    needs: tic80-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: "nesbox/TIC-80"
+          path: "TIC-80"
+          ref: ${{ needs.tic80-release.outputs.tag }}
+      - uses: actions/checkout@v7
+        with:
+          path: "tic80-lua55"
+          submodules: true
+      - name: Install dependencies
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+          sudo apt-get update
+          sudo apt-get install -y gcc-12 g++-12
+          sudo ln -s -f /usr/bin/gcc-12 /usr/bin/gcc
+          sudo ln -s -f /usr/bin/g++-12 /usr/bin/g++
+      - name: Build
+        run: |
+          cd tic80-lua55
+          cmake -B build -DCMAKE_BUILD_TYPE=Release .
+          cmake --build build --parallel
+          cp build/lua55.so lua55-linux.so
+      - uses: actions/upload-artifact@v7
+        with:
+          path: tic80-lua55/lua55-linux.so
+          archive: false
+  linux-arm64:
+    runs-on: ubuntu-22.04-arm
+    needs: tic80-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: "nesbox/TIC-80"
+          path: "TIC-80"
+          ref: ${{ needs.tic80-release.outputs.tag }}
+      - uses: actions/checkout@v7
+        with:
+          path: "tic80-lua55"
+          submodules: true
+      - name: Install dependencies
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+          sudo apt-get update
+          sudo apt-get install -y gcc-12 g++-12
+          sudo ln -s -f /usr/bin/gcc-12 /usr/bin/gcc
+          sudo ln -s -f /usr/bin/g++-12 /usr/bin/g++
+      - name: Build
+        run: |
+          cd tic80-lua55
+          cmake -B build -DCMAKE_BUILD_TYPE=Release .
+          cmake --build build --parallel
+          cp build/lua55.so lua55-linux-arm64.so
+      - uses: actions/upload-artifact@v7
+        with:
+          path: tic80-lua55/lua55-linux-arm64.so
+          archive: false
+  macos-intel:
+    runs-on: macos-15-intel
+    needs: tic80-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: "nesbox/TIC-80"
+          path: "TIC-80"
+          ref: ${{ needs.tic80-release.outputs.tag }}
+      - uses: actions/checkout@v7
+        with:
+          path: "tic80-lua55"
+          submodules: true
+      - name: Build
+        run: |
+          cd tic80-lua55
+          cmake -B build -DCMAKE_BUILD_TYPE=Release .
+          cmake --build build --parallel
+          cp build/lua55.dylib lua55-macos-intel.dylib
+      - uses: actions/upload-artifact@v7
+        with:
+          path: tic80-lua55/lua55-macos-intel.dylib
+          archive: false
+  macos-arm64:
+    runs-on: macos-15
+    needs: tic80-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: "nesbox/TIC-80"
+          path: "TIC-80"
+          ref: ${{ needs.tic80-release.outputs.tag }}
+      - uses: actions/checkout@v7
+        with:
+          path: "tic80-lua55"
+          submodules: true
+      - name: Build
+        run: |
+          cd tic80-lua55
+          cmake -B build -DCMAKE_BUILD_TYPE=Release .
+          cmake --build build --parallel
+          cp build/lua55.dylib lua55-macos-arm64.dylib
+      - uses: actions/upload-artifact@v7
+        with:
+          path: tic80-lua55/lua55-macos-arm64.dylib
+          archive: false
